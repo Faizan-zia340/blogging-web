@@ -1,50 +1,67 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Document</title>
-    <link rel="stylesheet" href="index.css">
-    <link rel="stylesheet" href="	https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Blogging Web</title>
+<meta name="description" content="Blogging Web is a simple place to write, post and update your own blog posts.">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-   
-
-
-
-    <div >
-        <div class="my_blog">
-            
-                    <li><a href="#">Home</a></li>
-                    <li><a href="#">Blog</a></li>
-                    <li><a href="#" id="logout">Logout</a></li>
+<header>
+  <div class="wrap bar">
+    <a class="brand" href="index.html"><img src="logo.svg" alt="">Blogging Web</a>
+    <nav aria-label="Main">
+      <a href="index.html">Home</a>
+      <a href="#my-posts">My posts</a>
+      <button class="link-btn" id="logout" type="button" hidden>Log out</button>
+      <a id="login-link" href="Login/login.html">Log in</a>
+    </nav>
+  </div>
+</header>
+<section class="hero">
+  <div class="wrap">
+    <h1>Write it down. Keep it yours.</h1>
+    <p>A clean page for your thoughts. Sign in, write a post, and update it whenever you like.</p>
+  </div>
+</section>
+<main class="wrap">
+  <div class="grid">
+    <section class="panel" aria-labelledby="write-heading">
+      <h2 id="write-heading">Write a post</h2>
+      <form id="post-form" novalidate>
+        <label for="title">Title</label>
+        <input type="text" id="title" maxlength="120" placeholder="Give your post a title" autocomplete="off">
+        <p class="hint">Up to 120 characters.</p>
+        <label for="post_content">Your post</label>
+        <textarea id="post_content" maxlength="5000" placeholder="Write your post here"></textarea>
+        <p class="hint">Up to 5,000 characters.</p>
+        <div class="actions">
+          <button class="btn" id="post_btn" type="submit">Post now</button>
+          <button class="btn" id="update_btn" type="button" hidden>Update post</button>
+          <button class="btn secondary" id="cancel_btn" type="button" hidden>Cancel</button>
         </div>
-         <div class="notifi">
-    </div>
-    <div class="container_main">
-        <div class="main_content">
-         
-            <div class="post_form">
-                <label >title</label>
-                <input type="text" name="" id="title" placeholder="enter title">
-                <label for="">your post</label>
-                <textarea name="" id="post_content" cols="30" rows="3"></textarea>
-                <button id="post_btn" class="post_btn">post now</button>
-                <button id="update_btn" class="update_btn">update now</button>
-            </div>
-        </div>  
-
-        <div >
-          <h2>My Post</h2>
-              <table class="my_content row"></table>
-         </div>
-        </div>
-        <footer>
-          <div class="footer_text">
-              <p>Copy Right Text Reserve:M.Faizan</p>
-          </div>
-        </footer>
-    <script type="module" src="	https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script type="module" src="index.js"></script>
+      </form>
+      <p class="status" id="status" role="status" aria-live="polite" hidden></p>
+    </section>
+    <section id="my-posts" aria-labelledby="posts-heading">
+      <h2 class="section-title" id="posts-heading">My posts</h2>
+      <div class="posts" id="post-list"><p class="empty">Sign in to see your posts.</p></div>
+    </section>
+  </div>
+</main>
+<footer>
+  <div class="wrap foot">
+    <span>© <span id="year"></span> M. Faizan. All rights reserved.</span>
+    <nav aria-label="Legal">
+      <a href="privacy.html">Privacy Policy</a>
+      <a href="terms.html">Terms</a>
+      <a href="cookies.html">Cookies</a>
+    </nav>
+  </div>
+</footer>
+<script>document.getElementById("year").textContent = new Date().getFullYear();</script>
+<script type="module" src="index.js"></script>
 </body>
 </html>

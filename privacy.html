@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Privacy Policy | Blogging Web</title>
+<meta name="description" content="How Blogging Web handles your account and posts.">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="wrap bar">
+    <a class="brand" href="index.html"><img src="logo.svg" alt="">Blogging Web</a>
+    <nav aria-label="Main"><a href="index.html">Home</a><a href="Login/login.html">Log in</a></nav>
+  </div>
+</header>
+<main class="wrap legal">
+
+<h1>Privacy Policy</h1>
+<p class="lead">This page explains, in plain words, what Blogging Web stores and where.</p>
+<h2>What is stored</h2>
+<p>When you create an account, your name, email address and password are handled by Firebase Authentication, a Google service. Your password is not stored by this site itself and is never shown on any page.</p>
+<p>When you write a post, its title and text are saved in Cloud Firestore, a Google database service, together with your account ID and the time of posting. That is how the site shows your posts back to you and lets you update or delete them.</p>
+<h2>What the site does not do</h2>
+<p>The site code does not load advertising scripts and does not load analytics scripts. It does not sell your information. Google may process technical data, such as your IP address, when your browser talks to Firebase, under Google's own privacy terms.</p>
+<h2>Your choices</h2>
+<p>You can update or delete your own posts from the home page after logging in. If you want your account removed, contact the site owner, M. Faizan, and ask for the account and its posts to be deleted.</p>
+<h2>Changes</h2>
+<p>If this policy changes, the new text will appear on this page.</p>
+
+</main>
+<footer>
+  <div class="wrap foot">
+    <span>© <span id="year"></span> M. Faizan. All rights reserved.</span>
+    <nav aria-label="Legal">
+      <a href="privacy.html">Privacy Policy</a>
+      <a href="terms.html">Terms</a>
+      <a href="cookies.html">Cookies</a>
+    </nav>
+  </div>
+</footer>
+<script>document.getElementById("year").textContent = new Date().getFullYear();</script>
+</body>
+</html>

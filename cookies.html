@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cookies | Blogging Web</title>
+<meta name="description" content="How Blogging Web uses cookies and browser storage.">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="wrap bar">
+    <a class="brand" href="index.html"><img src="logo.svg" alt="">Blogging Web</a>
+    <nav aria-label="Main"><a href="index.html">Home</a><a href="Login/login.html">Log in</a></nav>
+  </div>
+</header>
+<main class="wrap legal">
+
+<h1>Cookies</h1>
+<p class="lead">Blogging Web keeps this simple.</p>
+<h2>Cookies set by this site</h2>
+<p>The site itself does not set advertising or tracking cookies.</p>
+<h2>Browser storage for log in</h2>
+<p>Firebase Authentication, the Google service used for accounts, may store sign in information in your browser so you stay logged in between visits. If you clear your browser storage, you will need to log in again.</p>
+<h2>Your choice</h2>
+<p>You can clear cookies and site storage at any time from your browser settings. The site will still load, but you will need to log in again to post.</p>
+
+</main>
+<footer>
+  <div class="wrap foot">
+    <span>© <span id="year"></span> M. Faizan. All rights reserved.</span>
+    <nav aria-label="Legal">
+      <a href="privacy.html">Privacy Policy</a>
+      <a href="terms.html">Terms</a>
+      <a href="cookies.html">Cookies</a>
+    </nav>
+  </div>
+</footer>
+<script>document.getElementById("year").textContent = new Date().getFullYear();</script>
+</body>
+</html>

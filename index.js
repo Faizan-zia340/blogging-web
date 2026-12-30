@@ -1,82 +1,176 @@
 import { app, auth } from "./firebase.mjs";
-import {signOut } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
-import {getFirestore } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
-import { addDoc , collection,doc, getDocs  } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js"; 
+import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
+import {
+  addDoc, collection, deleteDoc, doc, getDocs, getFirestore, serverTimestamp, updateDoc
+} from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+import { friendlyError, showStatus } from "./messages.js";
 
-const db=getFirestore(app);
+const db = getFirestore(app);
+const $ = (id) => document.getElementById(id);
+const titleInput = $("title"), contentInput = $("post_content"), status = $("status");
+const postBtn = $("post_btn"), updateBtn = $("update_btn"), cancelBtn = $("cancel_btn");
+const list = $("post-list");
+let user = null, editingId = null;
 
-const signout_btn = document.querySelector('#logout');
+function setBusy(busy) {
+  postBtn.disabled = updateBtn.disabled = cancelBtn.disabled = busy;
+}
 
- signout_btn.addEventListener('click', ()=>{
-    signOut(auth).then(()=>{
-window.location.href="../Login/login.html"
-    }).catch((error)=>{
-        console.log("error",error);
-        
-    })
- })
- 
+function resetForm() {
+  editingId = null;
+  titleInput.value = "";
+  contentInput.value = "";
+  postBtn.hidden = false;
+  updateBtn.hidden = cancelBtn.hidden = true;
+  $("write-heading").textContent = "Write a post";
+}
 
-// blog section code
-const notify = document.querySelector(".notifi");
-const add_post_btn = document.querySelector("#post_btn");
+function readPost() {
+  const Title = titleInput.value.trim();
+  const Post_Content = contentInput.value.trim();
+  if (!Title) return showStatus(status, "Write a title first.", "error"), null;
+  if (Title.length > 120) return showStatus(status, "The title is too long. Keep it within 120 characters.", "error"), null;
+  if (!Post_Content) return showStatus(status, "Write something in your post first.", "error"), null;
+  if (Post_Content.length > 5000) return showStatus(status, "The post is too long. Keep it within 5,000 characters.", "error"), null;
+  return { Title, Post_Content };
+}
 
+function emptyMessage(text) {
+  const p = document.createElement("p");
+  p.className = "empty";
+  p.textContent = text;
+  list.replaceChildren(p);
+}
 
- async function   add_post(){
-  const title = document.querySelector("#title").value;
-  const post_content = document.querySelector("#post_content").value;
- 
+function renderPost(id, data) {
+  const article = document.createElement("article");
+  article.className = "post";
+  const heading = document.createElement("h3");
+  heading.textContent = String(data.Title ?? "Untitled");
+  const body = document.createElement("p");
+  body.textContent = String(data.Post_Content ?? "");
+  const actions = document.createElement("div");
+  actions.className = "actions";
 
-  
-
-try {
-  const docRef = await addDoc(collection(db, "user"), {
-    
-    Title:title,
-    Post_Content : post_content,
+  const edit = document.createElement("button");
+  edit.className = "btn secondary";
+  edit.type = "button";
+  edit.textContent = "Edit";
+  edit.addEventListener("click", () => {
+    editingId = id;
+    titleInput.value = String(data.Title ?? "");
+    contentInput.value = String(data.Post_Content ?? "");
+    postBtn.hidden = true;
+    updateBtn.hidden = cancelBtn.hidden = false;
+    $("write-heading").textContent = "Update your post";
+    showStatus(status, "Change the text, then choose Update post.");
+    titleInput.focus();
+    window.scrollTo({ top: 0, behavior: "smooth" });
   });
 
-  console.log("Document written with ID: ", docRef.id);
-} catch (e) {
-  console.error("Error adding document: ", e);
+  const remove = document.createElement("button");
+  remove.className = "btn danger";
+  remove.type = "button";
+  remove.textContent = "Delete";
+  remove.addEventListener("click", async () => {
+    if (!window.confirm("Delete this post? This cannot be undone.")) return;
+    remove.disabled = true;
+    try {
+      await deleteDoc(doc(db, "user", id));
+      if (editingId === id) resetForm();
+      showStatus(status, "Post deleted.", "ok");
+      await loadPosts();
+    } catch (error) {
+      remove.disabled = false;
+      showStatus(status, friendlyError(error, "The post could not be deleted. Try again."), "error");
+    }
+  });
+
+  actions.append(edit, remove);
+  article.append(heading, body, actions);
+  return article;
 }
- 
 
-    notify.innerHTML="Data Added"
-    title = document.querySelector("#title").value="";
-    Post_Content = document.querySelector("#post_content").value="";
+async function loadPosts() {
+  emptyMessage("Loading your posts.");
+  try {
+    const snapshot = await getDocs(collection(db, "user"));
+    const mine = [];
+    snapshot.forEach((item) => {
+      const data = item.data();
+      // Older posts were saved without an owner. Keep them visible so
+      // nothing the writer already posted disappears from the page.
+      if (!data.uid || data.uid === user.uid) mine.push({ id: item.id, data });
+    });
+    mine.sort((a, b) => (b.data.createdAt?.seconds ?? 0) - (a.data.createdAt?.seconds ?? 0));
+    if (!mine.length) return emptyMessage("You have not posted anything yet. Your first post will appear here.");
+    list.replaceChildren(...mine.map(({ id, data }) => renderPost(id, data)));
+  } catch (error) {
+    emptyMessage("Your posts could not be loaded.");
+    showStatus(status, friendlyError(error, "Your posts could not be loaded. Try again."), "error");
   }
+}
 
-
-
-  add_post_btn.addEventListener('click', add_post)  
- 
-
-const blog =document.querySelector(".my_content")
-
-  const querySnapshot = await getDocs(collection(db,  "user"));
-  querySnapshot.forEach((doc) => {
-    // doc.data() is n.ever undefined for query doc snapshots
-    let data = doc.data();
-    console.log("data=>",data);
-    if(!data){
-      blog.innerHTML = "<h1>Loading...</h1>"
-    }else{
-
-   
-    
-// <img src="..." class="card-img-top" alt="...">
-    blog.innerHTML += `<div class="card row m-4" style="width: 18rem;">
-        
-        <div class="card-body">
-          <h5 class="card-title">${data.Title}</h5>
-          <p class="card-text">${data.Post_Content}</p>
-          <a href="#" class="btn btn-primary">Edit</a>
-          <a href="#" class="btn btn-danger">Delete</a>
-        </div>
-      </div>`
-    console.log(doc.id, " => ", doc.data());
+$("post-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!user) return showStatus(status, "Please log in first. You need an account to post.", "error");
+  const post = readPost();
+  if (!post) return;
+  setBusy(true);
+  try {
+    await addDoc(collection(db, "user"), { ...post, uid: user.uid, createdAt: serverTimestamp() });
+    resetForm();
+    showStatus(status, "Your post is published.", "ok");
+    await loadPosts();
+  } catch (error) {
+    showStatus(status, friendlyError(error, "Your post could not be saved. Try again."), "error");
+  } finally {
+    setBusy(false);
   }
-   });
- 
+});
 
+updateBtn.addEventListener("click", async () => {
+  if (!user) return showStatus(status, "Please log in first. You need an account to update a post.", "error");
+  if (!editingId) return showStatus(status, "Choose Edit on a post first.", "error");
+  const post = readPost();
+  if (!post) return;
+  setBusy(true);
+  try {
+    await updateDoc(doc(db, "user", editingId), { ...post, uid: user.uid, updatedAt: serverTimestamp() });
+    resetForm();
+    showStatus(status, "Your post is updated.", "ok");
+    await loadPosts();
+  } catch (error) {
+    showStatus(status, friendlyError(error, "Your post could not be updated. Try again."), "error");
+  } finally {
+    setBusy(false);
+  }
+});
+
+cancelBtn.addEventListener("click", () => {
+  resetForm();
+  showStatus(status, "");
+});
+
+$("logout").addEventListener("click", async () => {
+  try {
+    await signOut(auth);
+    window.location.href = "Login/login.html";
+  } catch (error) {
+    showStatus(status, friendlyError(error, "Log out failed. Try again."), "error");
+  }
+});
+
+onAuthStateChanged(auth, (currentUser) => {
+  user = currentUser;
+  $("logout").hidden = !user;
+  $("login-link").hidden = Boolean(user);
+  if (!user) {
+    resetForm();
+    emptyMessage("Sign in to see your posts.");
+    showStatus(status, "Please log in first. You need an account to post and to see your posts.", "error");
+    return;
+  }
+  showStatus(status, "");
+  loadPosts();
+});
