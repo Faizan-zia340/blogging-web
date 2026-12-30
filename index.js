@@ -1,7 +1,8 @@
 import { app, auth } from "./firebase.mjs";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
 import {
-  addDoc, collection, deleteDoc, doc, getDocs, getFirestore, serverTimestamp, setDoc, updateDoc
+  addDoc, collection, deleteDoc, doc, getDocs, getFirestore, onSnapshot, query,
+  serverTimestamp, setDoc, updateDoc, where
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 import { friendlyError, showStatus } from "./messages.js";
 
@@ -44,6 +45,29 @@ function emptyMessage(text) {
 
 
 const COMMENT_LIMIT = 500;
+
+function myName() {
+  return String(user?.displayName || "Writer").trim().slice(0, 60) || "Writer";
+}
+
+// Tell the post writer when someone else likes or comments. Your own
+// like or comment on your own post sends nothing. A failed
+// notification never blocks the like or comment itself.
+async function notifyOwner(postId, data, type) {
+  if (!user || !data.uid || data.uid === user.uid) return;
+  try {
+    await addDoc(collection(db, "notifications"), {
+      toUid: data.uid,
+      fromUid: user.uid,
+      fromName: myName(),
+      type,
+      postId,
+      postTitle: String(data.Title ?? "Untitled").slice(0, 120),
+      read: false,
+      createdAt: serverTimestamp()
+    });
+  } catch { /* The like or comment still counts. */ }
+}
 
 function postLink(id) {
   return `${window.location.origin}${window.location.pathname}#post-${id}`;
@@ -132,6 +156,7 @@ function socialSection(id, data) {
         likeCount = Math.max(0, likeCount - 1);
       } else {
         await setDoc(doc(db, "user", id, "likes", user.uid), { uid: user.uid, createdAt: serverTimestamp() });
+        notifyOwner(id, data, "like");
         liked = true;
         likeCount += 1;
       }
@@ -290,8 +315,9 @@ function socialSection(id, data) {
       if (text.length > COMMENT_LIMIT) return say(`Keep your comment within ${COMMENT_LIMIT} characters.`);
       send.disabled = true;
       try {
-        const authorName = String(user.displayName || "Reader").slice(0, 60);
+        const authorName = myName();
         const saved = await addDoc(commentsRef, { text, uid: user.uid, authorName, createdAt: serverTimestamp() });
+        notifyOwner(id, data, "comment");
         input.value = "";
         commentList.querySelector(".comment-empty")?.remove();
         commentList.append(renderComment(saved.id, { text, uid: user.uid, authorName }));
@@ -331,6 +357,20 @@ function renderPost(id, data) {
   const article = document.createElement("article");
   article.className = "post";
   article.id = `post-${id}`;
+  const author = document.createElement("div");
+  author.className = "post-author";
+  const authorName = String(data.authorName ?? "").trim().slice(0, 60) || "Writer";
+  const initial = document.createElement("span");
+  initial.className = "author-initial";
+  initial.setAttribute("aria-hidden", "true");
+  initial.textContent = authorName.charAt(0).toUpperCase();
+  const authorText = document.createElement("div");
+  authorText.className = "author-text";
+  const who = document.createElement("p");
+  who.className = "author-name";
+  who.textContent = authorName;
+  authorText.append(who);
+  author.append(initial, authorText);
   const heading = document.createElement("h3");
   heading.textContent = String(data.Title ?? "Untitled");
   const body = document.createElement("p");
@@ -345,6 +385,7 @@ function renderPost(id, data) {
   }
   parts.push(minutes === 1 ? "1 minute read" : `${minutes} minutes read`);
   meta.textContent = parts.join(" · ");
+  authorText.append(meta);
   const actions = document.createElement("div");
   actions.className = "actions";
 
@@ -385,7 +426,7 @@ function renderPost(id, data) {
   // Only the writer who owns a post can change it. Older posts saved
   // without an owner stay readable for everyone, with no buttons.
   if (user && data.uid === user.uid) actions.append(edit, remove);
-  article.append(heading, meta, body, actions, socialSection(id, data));
+  article.append(author, heading, body, actions, socialSection(id, data));
   return article;
 }
 
@@ -416,7 +457,7 @@ $("post-form").addEventListener("submit", async (event) => {
   if (!post) return;
   setBusy(true);
   try {
-    await addDoc(collection(db, "user"), { ...post, uid: user.uid, createdAt: serverTimestamp() });
+    await addDoc(collection(db, "user"), { ...post, uid: user.uid, authorName: myName(), createdAt: serverTimestamp() });
     resetForm();
     showStatus(status, "Your post is published.", "ok");
     await loadPosts();
@@ -434,7 +475,7 @@ updateBtn.addEventListener("click", async () => {
   if (!post) return;
   setBusy(true);
   try {
-    await updateDoc(doc(db, "user", editingId), { ...post, uid: user.uid, updatedAt: serverTimestamp() });
+    await updateDoc(doc(db, "user", editingId), { ...post, uid: user.uid, authorName: myName(), updatedAt: serverTimestamp() });
     resetForm();
     showStatus(status, "Your post is updated.", "ok");
     await loadPosts();
@@ -459,8 +500,110 @@ $("logout").addEventListener("click", async () => {
   }
 });
 
+// Bell in the header. Notifications live in their own collection and
+// only the person they are for can read them.
+const bellWrap = $("bell-wrap"), bellBtn = $("bell"), bellCount = $("bell-count");
+const bellPanel = $("bell-panel"), bellList = $("bell-list");
+let stopNotifications = null, notifications = [];
+
+function paintBell() {
+  const unread = notifications.filter((item) => !item.data.read).length;
+  bellCount.textContent = unread > 99 ? "99+" : String(unread);
+  bellCount.hidden = !unread;
+  bellBtn.setAttribute("aria-label", unread ? `Notifications, ${unread} unread` : "Notifications");
+  if (!notifications.length) {
+    bellList.replaceChildren(Object.assign(document.createElement("span"), {
+      className: "bell-empty",
+      textContent: "Nothing here yet. When someone likes or comments on your post, it will show here."
+    }));
+    return;
+  }
+  bellList.replaceChildren(...notifications.map(({ id, data }) => {
+    const item = document.createElement("button");
+    item.type = "button";
+    item.className = data.read ? "bell-item" : "bell-item unread";
+    const who = String(data.fromName ?? "Someone").trim().slice(0, 60) || "Someone";
+    const what = data.type === "comment" ? "commented on your post" : "liked your post";
+    const line = document.createElement("span");
+    line.className = "bell-line";
+    const name = document.createElement("strong");
+    name.textContent = who;
+    line.append(name, ` ${what} `);
+    const title = document.createElement("span");
+    title.className = "bell-post";
+    title.textContent = String(data.postTitle ?? "Untitled");
+    line.append(title);
+    item.append(line);
+    if (data.createdAt?.seconds) {
+      const when = document.createElement("span");
+      when.className = "bell-when";
+      when.textContent = new Date(data.createdAt.seconds * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+      item.append(when);
+    }
+    item.addEventListener("click", () => {
+      closeBell();
+      const target = document.getElementById(`post-${data.postId}`);
+      if (target) {
+        target.scrollIntoView({ behavior: "smooth", block: "start" });
+        target.classList.add("post-flash");
+        setTimeout(() => target.classList.remove("post-flash"), 1600);
+      } else {
+        showStatus(status, "That post is no longer here.", "error");
+      }
+    });
+    return item;
+  }));
+}
+
+function closeBell() {
+  bellPanel.hidden = true;
+  bellBtn.setAttribute("aria-expanded", "false");
+}
+
+bellBtn.addEventListener("click", async () => {
+  const opening = bellPanel.hidden;
+  bellPanel.hidden = !opening;
+  bellBtn.setAttribute("aria-expanded", String(opening));
+  if (!opening) return;
+  paintBell();
+  const unread = notifications.filter((item) => !item.data.read);
+  if (!unread.length) return;
+  notifications = notifications.map((item) => ({ ...item, data: { ...item.data, read: true } }));
+  paintBell();
+  await Promise.all(unread.map((item) =>
+    updateDoc(doc(db, "notifications", item.id), { read: true }).catch(() => {})
+  ));
+});
+
+document.addEventListener("click", (event) => {
+  if (!bellPanel.hidden && !bellWrap.contains(event.target)) closeBell();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") closeBell();
+});
+
+function watchNotifications() {
+  if (stopNotifications) stopNotifications();
+  stopNotifications = null;
+  notifications = [];
+  bellWrap.hidden = !user;
+  closeBell();
+  paintBell();
+  if (!user) return;
+  const mine = query(collection(db, "notifications"), where("toUid", "==", user.uid));
+  stopNotifications = onSnapshot(mine, (snapshot) => {
+    notifications = [];
+    snapshot.forEach((item) => notifications.push({ id: item.id, data: item.data() }));
+    const at = (item) => (item.data.createdAt?.seconds ?? 0) * 1e9 + (item.data.createdAt?.nanoseconds ?? 0);
+    notifications.sort((a, b) => at(b) - at(a));
+    notifications = notifications.slice(0, 50);
+    paintBell();
+  }, () => { notifications = []; paintBell(); });
+}
+
 onAuthStateChanged(auth, (currentUser) => {
   user = currentUser;
+  watchNotifications();
   $("logout").hidden = !user;
   $("login-link").hidden = Boolean(user);
   if (!user) {
