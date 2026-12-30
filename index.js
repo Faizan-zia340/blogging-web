@@ -97,16 +97,16 @@ async function loadPosts() {
   emptyMessage("Loading posts.");
   try {
     const snapshot = await getDocs(collection(db, "user"));
-    const mine = [];
-    snapshot.forEach((item) => {
-      const data = item.data();
-      // Older posts were saved without an owner. Keep them visible so
-      // nothing the writer already posted disappears from the page.
-      if (!data.uid || (user && data.uid === user.uid)) mine.push({ id: item.id, data });
-    });
-    mine.sort((a, b) => (b.data.createdAt?.seconds ?? 0) - (a.data.createdAt?.seconds ?? 0));
-    if (!mine.length) return emptyMessage(user ? "You have not posted anything yet. Your first post will appear here." : "No posts yet.");
-    list.replaceChildren(...mine.map(({ id, data }) => renderPost(id, data)));
+    // Everyone's posts show in one feed, signed in or not. Only the
+    // Edit and Delete buttons are limited to the post's own writer.
+    const posts = [];
+    snapshot.forEach((item) => posts.push({ id: item.id, data: item.data() }));
+    // Newest first. Older posts saved without a date stay at the
+    // bottom instead of disappearing.
+    const postedAt = (data) => (data.createdAt?.seconds ?? 0) * 1e9 + (data.createdAt?.nanoseconds ?? 0);
+    posts.sort((a, b) => postedAt(b.data) - postedAt(a.data));
+    if (!posts.length) return emptyMessage("No posts yet. The first post will appear here.");
+    list.replaceChildren(...posts.map(({ id, data }) => renderPost(id, data)));
   } catch (error) {
     emptyMessage("Posts could not be loaded.");
     showStatus(status, friendlyError(error, "Posts could not be loaded. Try again."), "error");
@@ -170,8 +170,8 @@ onAuthStateChanged(auth, (currentUser) => {
   if (!user) {
     resetForm();
     showStatus(status, "Please log in first. You need an account to post.", "error");
-    // Posts saved before owner IDs existed were public, so keep showing
-    // them to visitors instead of hiding everything behind login.
+    // Visitors can read everyone's posts. Login is only needed to
+    // write, update or delete a post.
     loadPosts();
     return;
   }
