@@ -86,13 +86,15 @@ function renderPost(id, data) {
     }
   });
 
-  actions.append(edit, remove);
+  // Only the writer who owns a post can change it. Older posts saved
+  // without an owner stay readable for everyone, with no buttons.
+  if (user && data.uid === user.uid) actions.append(edit, remove);
   article.append(heading, body, actions);
   return article;
 }
 
 async function loadPosts() {
-  emptyMessage("Loading your posts.");
+  emptyMessage("Loading posts.");
   try {
     const snapshot = await getDocs(collection(db, "user"));
     const mine = [];
@@ -100,14 +102,14 @@ async function loadPosts() {
       const data = item.data();
       // Older posts were saved without an owner. Keep them visible so
       // nothing the writer already posted disappears from the page.
-      if (!data.uid || data.uid === user.uid) mine.push({ id: item.id, data });
+      if (!data.uid || (user && data.uid === user.uid)) mine.push({ id: item.id, data });
     });
     mine.sort((a, b) => (b.data.createdAt?.seconds ?? 0) - (a.data.createdAt?.seconds ?? 0));
-    if (!mine.length) return emptyMessage("You have not posted anything yet. Your first post will appear here.");
+    if (!mine.length) return emptyMessage(user ? "You have not posted anything yet. Your first post will appear here." : "No posts yet.");
     list.replaceChildren(...mine.map(({ id, data }) => renderPost(id, data)));
   } catch (error) {
-    emptyMessage("Your posts could not be loaded.");
-    showStatus(status, friendlyError(error, "Your posts could not be loaded. Try again."), "error");
+    emptyMessage("Posts could not be loaded.");
+    showStatus(status, friendlyError(error, "Posts could not be loaded. Try again."), "error");
   }
 }
 
@@ -167,8 +169,10 @@ onAuthStateChanged(auth, (currentUser) => {
   $("login-link").hidden = Boolean(user);
   if (!user) {
     resetForm();
-    emptyMessage("Sign in to see your posts.");
-    showStatus(status, "Please log in first. You need an account to post and to see your posts.", "error");
+    showStatus(status, "Please log in first. You need an account to post.", "error");
+    // Posts saved before owner IDs existed were public, so keep showing
+    // them to visitors instead of hiding everything behind login.
+    loadPosts();
     return;
   }
   showStatus(status, "");
