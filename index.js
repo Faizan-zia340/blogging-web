@@ -206,13 +206,20 @@ function socialSection(id, data) {
   function renderComment(commentId, comment) {
     const item = document.createElement("div");
     item.className = "comment";
+    const name = String(comment.authorName ?? "Reader");
+    const initial = document.createElement("span");
+    initial.className = "comment-initial";
+    initial.setAttribute("aria-hidden", "true");
+    initial.textContent = name.trim().charAt(0).toUpperCase() || "R";
+    const main = document.createElement("div");
     const who = document.createElement("p");
     who.className = "comment-who";
-    who.textContent = String(comment.authorName ?? "Reader");
+    who.textContent = name;
     const text = document.createElement("p");
     text.className = "comment-text";
     text.textContent = String(comment.text ?? "");
-    item.append(who, text);
+    main.append(who, text);
+    item.append(initial, main);
     if (user && comment.uid === user.uid) {
       const remove = smallButton("Delete comment", "comment-delete");
       remove.addEventListener("click", async () => {
@@ -229,7 +236,7 @@ function socialSection(id, data) {
           say(friendlyError(error, "The comment could not be deleted. Try again."));
         }
       });
-      item.append(remove);
+      main.append(remove);
     }
     return item;
   }
@@ -328,6 +335,16 @@ function renderPost(id, data) {
   heading.textContent = String(data.Title ?? "Untitled");
   const body = document.createElement("p");
   body.textContent = String(data.Post_Content ?? "");
+  const meta = document.createElement("p");
+  meta.className = "post-meta";
+  const words = body.textContent.trim().split(/\s+/).filter(Boolean).length;
+  const minutes = Math.max(1, Math.round(words / 200));
+  const parts = [];
+  if (data.createdAt?.seconds) {
+    parts.push(new Date(data.createdAt.seconds * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }));
+  }
+  parts.push(minutes === 1 ? "1 minute read" : `${minutes} minutes read`);
+  meta.textContent = parts.join(" · ");
   const actions = document.createElement("div");
   actions.className = "actions";
 
@@ -368,7 +385,7 @@ function renderPost(id, data) {
   // Only the writer who owns a post can change it. Older posts saved
   // without an owner stay readable for everyone, with no buttons.
   if (user && data.uid === user.uid) actions.append(edit, remove);
-  article.append(heading, body, actions, socialSection(id, data));
+  article.append(heading, meta, body, actions, socialSection(id, data));
   return article;
 }
 
