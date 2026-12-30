@@ -1,30 +1,24 @@
-import { app, auth } from "../firebase.mjs";
+import { auth } from "../firebase.mjs";
 import { signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
+import { friendlyError, showStatus } from "../messages.js";
 
+const status = document.getElementById("status");
+const button = document.getElementById("btn1");
 
-let bttn2 =document.getElementById('bttn2')
-bttn2.addEventListener('click',()=>{
-  window.location.href = '../Signup/signup.html';
-})
-
-let btn1 = document.getElementById("btn1")
-btn1.addEventListener("click", (event) => {
-  event.preventDefault()
-  let email = document.getElementById("email").value;
-  let password = document.getElementById("password").value;
-
-
-
-  signInWithEmailAndPassword(auth, email, password)
-    .then((userCredential) => {
-      // Signed in 
-      const user = userCredential.user;
-      setTimeout(() => {
-        window.location.href = '../index.html'
-      }, 1000);
-    })
-    .catch((error) => {
-      const errorCode = error.code;
-      const errorMessage = error.message;
-    });
-})
+document.getElementById("login-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value;
+  if (!email) return showStatus(status, "Write your email first.", "error");
+  if (!password) return showStatus(status, "Write your password first.", "error");
+  button.disabled = true;
+  showStatus(status, "Logging you in.");
+  try {
+    await signInWithEmailAndPassword(auth, email, password);
+    showStatus(status, "Logged in. Taking you to your posts.", "ok");
+    window.location.href = "../index.html";
+  } catch (error) {
+    button.disabled = false;
+    showStatus(status, friendlyError(error, "Log in failed. Check your details and try again."), "error");
+  }
+});
