@@ -45,6 +45,10 @@ input:focus,textarea:focus{outline:3px solid #bfd2ff;border-color:var(--blue)}
 .post .btn{padding:7px 14px}
 .empty{border:1px dashed #aebbd2;padding:28px;color:var(--muted);background:var(--soft)}
 .auth{max-width:460px;margin:0 auto}
+.auth .actions{align-items:center}
+.forgot{background:none;border:0;padding:0;font:inherit;font-weight:600;color:var(--blue);cursor:pointer}
+.forgot:hover{color:var(--blue-dark);text-decoration:underline}
+.forgot:disabled{opacity:.55;cursor:not-allowed}
 .auth h1{font-size:2.3rem}
 .switch{margin-top:22px;color:var(--muted)}
 .legal{max-width:760px}
