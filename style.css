@@ -129,6 +129,30 @@ footer{border-top:1px solid var(--line);background:var(--soft);padding:28px 0 34
 .foot nav a{color:var(--muted);font-weight:500;font-size:.94rem}
 .foot nav a:hover{color:var(--blue)}
 
+/* Post writer */
+.post-author{display:flex;align-items:center;gap:12px;margin-bottom:14px;min-width:0}
+.author-initial{flex:0 0 auto;width:42px;height:42px;border-radius:50%;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:1.05rem}
+.author-text{min-width:0}
+.author-name{margin:0;font-weight:700;color:var(--ink);font-size:1rem;overflow-wrap:anywhere}
+.post-author .post-meta{margin:1px 0 0}
+.post-flash{outline:2px solid var(--blue);outline-offset:2px}
+
+/* Notifications bell */
+.bell-wrap{position:relative;display:inline-flex}
+.bell-btn{position:relative;background:none;border:0;padding:6px;font:inherit;color:var(--ink);cursor:pointer;border-radius:8px;display:inline-flex}
+.bell-btn:hover{color:var(--blue);background:var(--soft)}
+.bell-count{position:absolute;top:-2px;right:-4px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--blue);color:#fff;font-size:.72rem;font-weight:700;line-height:18px;text-align:center}
+.bell-panel{position:absolute;top:calc(100% + 10px);right:0;z-index:30;width:min(360px,calc(100vw - 32px));max-height:min(70vh,480px);overflow:auto;background:var(--paper);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:8px}
+.bell-title{display:block;font-family:Georgia,"Times New Roman",serif;font-weight:700;font-size:1.05rem;padding:8px 10px 6px}
+.bell-list{display:grid}
+.bell-empty{display:block;color:var(--muted);padding:8px 10px 12px;font-size:.95rem}
+.bell-item{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:11px 10px;font:inherit;color:var(--ink);cursor:pointer;border-radius:0 0 8px 8px;overflow-wrap:anywhere}
+.bell-item:hover{background:var(--soft)}
+.bell-item.unread{background:var(--soft)}
+.bell-line{display:block;font-size:.96rem;line-height:1.5}
+.bell-post{color:var(--blue);font-weight:650}
+.bell-when{display:block;color:var(--muted);font-size:.85rem;margin-top:2px}
+
 /* Mobile */
 @media(max-width:760px){
   .wrap{width:calc(100% - 32px)}
